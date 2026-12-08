@@ -1,5 +1,5 @@
 {
-  "name": "foldstream",
+  "name": "@foldstream/sdk",
   "version": "0.1.0",
   "description": "Foldstream for JavaScript: send events, read live aggregates and funnels, and bind them to React and Vue components.",
   "license": "MIT",
