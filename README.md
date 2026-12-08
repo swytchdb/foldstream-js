@@ -6,18 +6,20 @@ The JavaScript SDK supports event collection, programmatic analytics configurati
 
 ## Installation
 
+Install [`@foldstream/sdk`](https://www.npmjs.com/package/@foldstream/sdk) from npm.
+
 ```sh
-npm install foldstream
+npm install @foldstream/sdk
 ```
 
 The SDK includes TypeScript declarations and supports ES modules and CommonJS. It has no runtime dependencies. Server-side usage requires Node.js 18 or later (or a compatible runtime with the Fetch API). React 18+ and Vue 3.3+ are optional peer dependencies.
 
 | Import | Purpose |
 | --- | --- |
-| `foldstream` | Browser event collection and live analytics |
-| `foldstream/server` | Server-side event collection, analytics management, and token issuance |
-| `foldstream/react` | React provider and hooks |
-| `foldstream/vue` | Vue plugin and composables |
+| `@foldstream/sdk` | Browser event collection and live analytics |
+| `@foldstream/sdk/server` | Server-side event collection, analytics management, and token issuance |
+| `@foldstream/sdk/react` | React provider and hooks |
+| `@foldstream/sdk/vue` | Vue plugin and composables |
 
 ## Quickstart
 
@@ -33,7 +35,7 @@ export FOLDSTREAM_KEY=your-backend-key
 Create a client and define an aggregate that counts purchases:
 
 ```ts
-import { createFoldstreamServer } from 'foldstream/server'
+import { createFoldstreamServer } from '@foldstream/sdk/server'
 
 const fs = createFoldstreamServer()
 
@@ -70,7 +72,7 @@ Call `unsubscribe()` when the subscription is no longer needed, and `fs.close()`
 Events can be submitted from a server or directly from a browser. Browser event collection requires only the project slug.
 
 ```ts
-import { createFoldstream } from 'foldstream'
+import { createFoldstream } from '@foldstream/sdk'
 
 const fs = createFoldstream({ project: 'my-shop' })
 
@@ -274,7 +276,7 @@ The following Next.js route illustrates an explicit allowlist for a shop dashboa
 
 ```ts
 // app/api/foldstream-token/route.ts
-import { createFoldstreamServer } from 'foldstream/server'
+import { createFoldstreamServer } from '@foldstream/sdk/server'
 import { getDashboardAccess, SHOP_REVENUE_ID } from '@/lib/dashboard-access'
 
 const fs = createFoldstreamServer()
@@ -307,7 +309,7 @@ The authorization callback may return `true` to approve the requested scope, `fa
 Configure the browser client to use this endpoint:
 
 ```ts
-import { createFoldstream } from 'foldstream'
+import { createFoldstream } from '@foldstream/sdk'
 
 const fs = createFoldstream({
   project: 'my-shop',
@@ -378,8 +380,8 @@ The SDK pools subscriptions on each client, with up to 100 results per SSE conne
 Create a browser client once and provide it to your application.
 
 ```tsx
-import { createFoldstream } from 'foldstream'
-import { FoldstreamProvider, useAggregate, useFunnel } from 'foldstream/react'
+import { createFoldstream } from '@foldstream/sdk'
+import { FoldstreamProvider, useAggregate, useFunnel } from '@foldstream/sdk/react'
 
 const fs = createFoldstream({
   project: 'my-shop',
@@ -425,8 +427,8 @@ Install the plugin with a browser client:
 
 ```ts
 import { createApp } from 'vue'
-import { createFoldstream } from 'foldstream'
-import { foldstreamPlugin } from 'foldstream/vue'
+import { createFoldstream } from '@foldstream/sdk'
+import { foldstreamPlugin } from '@foldstream/sdk/vue'
 import App from './App.vue'
 
 const fs = createFoldstream({
@@ -441,7 +443,7 @@ Subscribe to results from a component:
 
 ```vue
 <script setup lang="ts">
-import { useAggregate, useFunnel } from 'foldstream/vue'
+import { useAggregate, useFunnel } from '@foldstream/sdk/vue'
 
 const props = defineProps<{
   revenueId: string
@@ -526,7 +528,7 @@ The SDK attempts to isolate invalid or unauthorized results so other subscriptio
 
 ## API specification
 
-The [OpenAPI specification](openapi/foldstream.v1.yaml) describes the developer API and event collector. It is also included in the npm package as `foldstream/openapi.yaml`.
+The [OpenAPI specification](openapi/foldstream.v1.yaml) describes the developer API and event collector. It is also included in the npm package as `@foldstream/sdk/openapi.yaml`.
 
 ## Development
 
