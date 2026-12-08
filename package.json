@@ -1,6 +1,6 @@
 {
   "name": "@foldstream/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Foldstream for JavaScript: send events, read live aggregates and funnels, and bind them to React and Vue components.",
   "license": "MIT",
   "repository": {
