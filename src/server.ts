@@ -35,7 +35,10 @@ export type AggregateMethod = Schemas['AggregateMethod']
 export type FieldType = Schemas['FieldType']
 
 /** What to count. Without `field` it counts the event; with one, say what `type` the field holds. */
+export type SeriesConfig = Schemas['Series']
+
 export interface NewAggregate {
+  series?: SeriesConfig
   /** For people. */
   name: string
   /** The event counted. Names match exactly. */
@@ -54,6 +57,7 @@ export interface NewAggregate {
 }
 
 export interface Aggregate {
+  series?: SeriesConfig
   id: string
   name: string
   event: string
@@ -129,6 +133,7 @@ function seconds(duration: Duration): number {
 function toAggregate(a: Schemas['Aggregate']): Aggregate {
   return {
     id: a.id,
+    ...(a.series ? { series: a.series } : {}),
     name: a.name,
     event: a.event,
     ...(a.field ? { field: a.field } : {}),
@@ -259,6 +264,7 @@ export class FoldstreamServer extends Foldstream {
     create: async (aggregate: NewAggregate): Promise<Aggregate> => {
       const body: Schemas['CreateAggregateRequest'] = {
         name: aggregate.name,
+        ...(aggregate.series ? { series: aggregate.series } : {}),
         event: aggregate.event,
         method: aggregate.method ?? 'count',
         ...(aggregate.field ? { field: aggregate.field } : {}),

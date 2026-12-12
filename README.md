@@ -542,3 +542,15 @@ The check command regenerates API types, runs TypeScript checks and tests, and b
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Time series and presence
+
+Current reads and streams show the current UTC interval. A 25-second activity window at five-second resolution includes the current interval and the next five. Use distinct visitor IDs for presence. For longer history, replace the activity window with rollups, each with a larger interval and longer retention. Range reads return up to 10,000 points with start times in Unix milliseconds.
+
+```ts
+const active = await fs.aggregates.create({
+  name: 'Presence', event: 'heartbeat', field: 'visitor', type: 'string', method: 'count_distinct',
+  series: { interval: '5s', retention: '1h', activity_frequency: '25s' },
+})
+const history = await fs.series(active.id, { from: Date.now() - 60000, to: Date.now(), interval: '5s' })
+```

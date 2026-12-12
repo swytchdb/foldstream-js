@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/projects/{slug}/results/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one authorized time series, including its exact breakout
+         * @description Returns up to 10000 retained UTC points intersecting [from,to). Future points are hidden. Omit interval for the finest configured resolution covering the range.
+         */
+        get: operations["getSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{slug}/results": {
         parameters: {
             query?: never;
@@ -311,6 +331,17 @@ export interface components {
          * @enum {string}
          */
         FieldType: "string" | "integer" | "decimal" | "boolean";
+        Resolution: {
+            /** @example 5s */
+            interval: string;
+            /** @example 1h */
+            retention: string;
+        };
+        Series: components["schemas"]["Resolution"] & {
+            /** @description Forward activity window in whole intervals. Incompatible with rollups. */
+            activity_frequency?: string;
+            rollups?: components["schemas"]["Resolution"][];
+        };
         CreateAggregateRequest: {
             /** @description For people; at most 100 characters. */
             name: string;
@@ -323,6 +354,7 @@ export interface components {
             field?: string;
             type?: components["schemas"]["FieldType"];
             method: components["schemas"]["AggregateMethod"];
+            series?: components["schemas"]["Series"];
             /**
              * @description Up to five fields. The aggregate then has one value per combination of their values, and counts only
              *     events that carry each of them exactly once.
@@ -336,6 +368,7 @@ export interface components {
             field?: string;
             type?: components["schemas"]["FieldType"];
             method: components["schemas"]["AggregateMethod"];
+            series?: components["schemas"]["Series"];
             breakout?: string[];
             /** @description The definition in one line, such as `sum(purchase.value) by shop_id`. */
             expression: string;
@@ -503,6 +536,43 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getSeries: {
+        parameters: {
+            query: {
+                ids: string;
+                /** @description Unix milliseconds */
+                from: number;
+                /** @description Unix milliseconds */
+                to: number;
+                interval?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project's slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered points with UTC start times in Unix milliseconds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        interval: string;
+                        points: {
+                            /** Format: int64 */
+                            start: number;
+                            value: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     getResults: {
         parameters: {
             query?: {

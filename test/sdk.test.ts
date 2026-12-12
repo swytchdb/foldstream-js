@@ -450,3 +450,17 @@ describe('a page with browser tokens', () => {
     expect(live.error).toMatchObject({ code: 'config' })
   })
 })
+
+it('reads an authorized series with a pinned breakout', async () => {
+  const fs = createFoldstream({ project: 'my-shop', token: 'test', fetch: async (url) => {
+    const target = new URL(String(url))
+    expect(target.pathname).toBe('/v1/projects/my-shop/results/series')
+    expect(target.searchParams.get('ids')).toBe('sold:x%3Ay')
+    expect(target.searchParams.get('from')).toBe('1000')
+    expect(target.searchParams.get('to')).toBe('6000')
+    expect(target.searchParams.get('interval')).toBe('5s')
+    return Response.json({ interval: '5s', points: [{ start: 0, value: 7 }] })
+  } })
+  clients.push(fs)
+  expect((await fs.series(['sold', 'x:y'], { from: 1000, to: 6000, interval: '5s' })).points).toEqual([{ start: 0, value: 7 }])
+})

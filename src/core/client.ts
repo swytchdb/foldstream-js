@@ -138,10 +138,10 @@ export class Foldstream {
   }
 
   /** A GET naming some items. With `again`, a refused credential is replaced once and the request repeated. */
-  private async request(rest: string, items: Item[], signal: AbortSignal | undefined, accept: string, again: boolean) {
+  private async request(rest: string, items: Item[], signal: AbortSignal | undefined, accept: string, again: boolean, query = searchOf(items)) {
     const send = async () =>
       call(this.fetcher, this.path(rest), {
-        query: searchOf(items),
+        query,
         token: await this.credential.get(items),
         accept,
         ...(signal ? { signal } : {}),
@@ -191,6 +191,18 @@ export class Foldstream {
     }
     this.handles.set(item.key, handle)
     return handle
+  }
+
+  /** Read intervals overlapping [from, to) in Unix milliseconds. */
+  async series(ref: AggregateRef, range: { from: number; to: number; interval?: string; signal?: AbortSignal }):
+    Promise<{ interval: string; points: Array<{ start: number; value: number }> }> {
+    const items = [toItem(ref)]
+    const query = searchOf(items)
+    query.set('from', String(range.from))
+    query.set('to', String(range.to))
+    if (range.interval) query.set('interval', range.interval)
+    const response = await this.request('/results/series', items, range.signal, 'application/json', true, query)
+    return await response.json() as { interval: string; points: Array<{ start: number; value: number }> }
   }
 
   /**
