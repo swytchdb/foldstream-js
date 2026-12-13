@@ -31,6 +31,7 @@ export interface FunnelInstance {
   createdAt: Date
 }
 
+export type BreakoutPage = Schemas['BreakoutPage']
 export type AggregateMethod = Schemas['AggregateMethod']
 export type FieldType = Schemas['FieldType']
 
@@ -256,6 +257,12 @@ export class FoldstreamServer extends Foldstream {
     /** Every aggregate of the project, oldest first. */
     list: async (): Promise<Aggregate[]> =>
       (await this.manage<Schemas['Aggregate'][]>('GET', '/aggregates')).data.map(toAggregate),
+
+    /** Pass back each cursor until it is '0', even if the page is empty. */
+    breakouts: async (id: string, cursor = ''): Promise<BreakoutPage> => {
+      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+      return (await this.manage<BreakoutPage>('GET', `/aggregates/${encodeURIComponent(id)}/breakouts${query}`)).data
+    },
 
     /**
      * Creates an aggregate. It counts from now on; for a field aggregate the events from before are added a

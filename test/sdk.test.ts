@@ -451,6 +451,22 @@ describe('a page with browser tokens', () => {
   })
 })
 
+it('pages through recorded breakouts with a backend key', async () => {
+  const cursor = '9007199254740993'
+  const last = { rows: [{ breakout: ['42', 'a:b,c'], value: 12.5 }], cursor: '0' }
+  const fs = createFoldstreamServer({ project: 'my-shop', key: 'fsk_test', fetch: async (url, init) => {
+    const target = new URL(String(url))
+    expect(target.pathname).toBe('/v1/projects/my-shop/aggregates/sold/breakouts')
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer fsk_test')
+    if (!target.search) return Response.json({ rows: [], cursor })
+    expect(target.searchParams.get('cursor')).toBe(cursor)
+    return Response.json(last)
+  } })
+  clients.push(fs)
+  const first = await fs.aggregates.breakouts('sold')
+  expect(await fs.aggregates.breakouts('sold', first.cursor)).toEqual(last)
+})
+
 it('reads an authorized series with a pinned breakout', async () => {
   const fs = createFoldstream({ project: 'my-shop', token: 'test', fetch: async (url) => {
     const target = new URL(String(url))

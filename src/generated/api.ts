@@ -157,6 +157,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{slug}/aggregates/{id}/breakouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded breakout combinations and current values
+         * @description Start without a cursor and pass back each returned cursor until it is "0".
+         *     Pages are unordered and may be empty or repeat combinations during a scan.
+         */
+        get: operations["listBreakouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{slug}/aggregates/{id}": {
         parameters: {
             query?: never;
@@ -360,6 +381,14 @@ export interface components {
              *     events that carry each of them exactly once.
              */
             breakout?: string[];
+        };
+        BreakoutPage: {
+            rows: {
+                breakout: string[];
+                value: number;
+            }[];
+            /** @description Opaque continuation cursor. "0" ends the scan. */
+            cursor: string;
         };
         Aggregate: {
             id: string;
@@ -850,6 +879,51 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    listBreakouts: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project's slug. */
+                slug: components["parameters"]["slug"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of combinations in the aggregate's field order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": [
+                     *         {
+                     *           "breakout": [
+                     *             "42",
+                     *             "7"
+                     *           ],
+                     *           "value": 3
+                     *         }
+                     *       ],
+                     *       "cursor": "0"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["BreakoutPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["Internal"];
         };
     };

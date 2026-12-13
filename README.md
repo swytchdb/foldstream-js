@@ -158,6 +158,16 @@ const total = await fs.aggregate(shopRevenue.id, 42).read()
 
 Definitions support up to five breakout fields, subject to your plan. Supply values in the order in which the fields were defined. Breakout values are compared as text, and the SDK handles encoding.
 
+### List breakout combinations
+
+Use a backend key to read recorded combinations and their current values in pages.
+
+```ts
+const page = await fs.aggregates.breakouts(shopRevenue.id)
+```
+
+Each row lists the breakout values in field order. Pass the returned cursor as the last argument to fetch the next page, even after an empty page. Stop when the cursor is `"0"`.
+
 ### Managing definitions
 
 ```ts
