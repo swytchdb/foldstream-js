@@ -1,9 +1,10 @@
 import { FoldstreamError, isAbort } from './errors'
 import { DEFAULT_API_URL, DEFAULT_COLLECT_URL, call, describe, resolveFetch, trimUrl, type Fetch } from './http'
-import { LiveStore, type Status, type Value } from './live'
+import { LiveStore, type BreakoutRow, type Status, type Value } from './live'
 import {
   MAX_PER_REQUEST,
   aggregateItem,
+  breakoutItem,
   chunks,
   funnelItem,
   parseSpec,
@@ -126,7 +127,11 @@ export class Foldstream {
     }
     this.store = new LiveStore({
       open: (items, signal) => this.request('/results/stream', items, signal, 'text/event-stream', false),
-      probe: (items, signal) => this.request('/results', items, signal, 'application/json', false),
+      probe: async (items, signal) => {
+        if (!items.some((item) => item.kind === 'breakout')) return this.request('/results', items, signal, 'application/json', false)
+        const res = await this.request('/results/stream', items, signal, 'text/event-stream', false)
+        await res.body?.cancel()
+      },
       onError: this.report,
       ...(credential.renew ? { renew: () => credential.renew!() } : {}),
     })
@@ -162,6 +167,13 @@ export class Foldstream {
    */
   aggregate(id: string, ...breakout: BreakoutValue[]): Live<number> {
     return this.handle(breakout.length > 0 ? aggregateItem(id, breakout) : toItem(id)) as Live<number>
+  }
+
+  /** Receive each recorded combination and subsequent new or changed rows. Returns an unsubscribe function. */
+  subscribeBreakouts(id: string, listener: (row: BreakoutRow) => void): () => void {
+    return this.store.subscribe(breakoutItem(id), (row) => {
+      if (row) listener(row)
+    })
   }
 
   /** A live funnel: its completions, one count per step in the order the steps were configured. */

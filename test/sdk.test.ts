@@ -451,6 +451,61 @@ describe('a page with browser tokens', () => {
   })
 })
 
+it('streams new combinations with a distinct token scope and replays rows to late listeners', async () => {
+  const scopes: TokenScope[] = []
+  const urls: string[] = []
+  const fs = createFoldstream({
+    project: 'my-shop',
+    token: (scope) => { scopes.push(scope); return 'test' },
+    fetch: async (url) => {
+      urls.push(String(url))
+      return new Response('event: breakout\ndata: {"id":"sold","breakout":["42","7"],"value":0}\n\n' +
+        'event: breakout\ndata: {"id":"sold","breakout":["43","a:b"],"value":4}\n\n' +
+        'event: breakout\ndata: {"id":"sold","breakout":["42","7"],"value":2}\n\n')
+    },
+  })
+  clients.push(fs)
+  const seen: number[] = []
+  const stop = fs.subscribeBreakouts('sold', (row) => seen.push(row.value))
+  await until(() => seen.length === 3)
+  expect(scopes).toEqual([{ aggregates: [], funnels: [], breakouts: ['sold'] }])
+  expect(urls[0]).toContain('/results/stream?breakouts=sold')
+  expect(seen).toEqual([0, 4, 2])
+  const late: number[] = []
+  const stopLate = fs.subscribeBreakouts('sold', (row) => late.push(row.value))
+  expect(late).toEqual([2, 4])
+  stopLate()
+  stop()
+})
+
+it('requires explicit opt-in before a token handler grants every combination', async () => {
+  const fs = createFoldstreamServer({ project: 'my-shop', key: 'fsk_test' })
+  clients.push(fs)
+  const handler = fs.tokenHandler({ authorize: () => true })
+  const res = await handler(new Request('https://example.test/tokens', { method: 'POST', body: '{"breakouts":["sold"]}' }))
+  expect(res.status).toBe(403)
+})
+
+it('passes an explicitly approved aggregate-wide grant to mintToken', async () => {
+  const bodies: unknown[] = []
+  const fs = createFoldstreamServer({
+    project: 'my-shop', key: 'fsk_test',
+    fetch: async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)))
+      return Response.json({ token: 'test', expires_at: '2030-01-01T00:00:00Z' })
+    },
+  })
+  clients.push(fs)
+  const handler = fs.tokenHandler({
+    allowBreakouts: true,
+    authorize: (scope) => scope.breakouts?.length === 1 && scope.breakouts[0] === 'sold'
+      && !scope.aggregates.length && !scope.funnels.length,
+  })
+  const res = await handler(new Request('https://example.test/tokens', { method: 'POST', body: '{"breakouts":["sold"]}' }))
+  expect(res.status).toBe(200)
+  expect(bodies).toEqual([{ aggregates: [], funnels: [], breakouts: ['sold'] }])
+})
+
 it('pages through recorded breakouts with a backend key', async () => {
   const cursor = '9007199254740993'
   const last = { rows: [{ breakout: ['42', 'a:b,c'], value: 12.5 }], cursor: '0' }

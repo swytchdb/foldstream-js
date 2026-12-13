@@ -1,7 +1,7 @@
 import { Foldstream, type CommonOptions } from './core/client'
 import { FoldstreamError } from './core/errors'
 import { call } from './core/http'
-import { scopeItems, toItem, toItems, toScope, type AggregateRef, type BreakoutValue, type Query, type TokenScope } from './core/refs'
+import { breakoutItem, scopeItems, toItem, toItems, toScope, type AggregateRef, type BreakoutValue, type Query, type TokenScope } from './core/refs'
 import type { components } from './generated/api'
 
 type Schemas = components['schemas']
@@ -171,11 +171,15 @@ function toFunnel(f: Schemas['Funnel']): Funnel {
 }
 
 export interface MintOptions extends Query {
+  /** Stream every current and future combination of these aggregate IDs. */
+  breakouts?: readonly string[]
   /** How long the token lasts, in seconds: 900 (15 minutes) when left out, 3600 at most. */
   expiresIn?: number
 }
 
 export interface TokenHandlerOptions {
+  /** Enable only when authorize checks every requested aggregate-wide grant. */
+  allowBreakouts?: boolean
   /**
    * Decides what this request's user may read. `scope` is what their page asked for. Answer `true` to mint
    * exactly that, `false` to refuse, or a query of your own to mint that instead.
@@ -183,7 +187,7 @@ export interface TokenHandlerOptions {
    * This is the only thing between a visitor and your project's numbers: check the session, and check that the
    * breakout values asked for (a shop ID, an account ID) are this user's.
    */
-  authorize: (scope: TokenScope, request: Request) => boolean | Query | Promise<boolean | Query>
+  authorize: (scope: TokenScope, request: Request) => boolean | MintOptions | Promise<boolean | MintOptions>
   /** How long each token lasts, in seconds. */
   expiresIn?: number
 }
@@ -228,7 +232,7 @@ export class FoldstreamServer extends Foldstream {
    * ```
    */
   async mintToken(options: MintOptions): Promise<BrowserToken> {
-    const body: Schemas['MintTokenRequest'] = toScope(toItems(options))
+    const body: Schemas['MintTokenRequest'] = toScope([...toItems(options), ...(options.breakouts ?? []).map(breakoutItem)])
     if (options.expiresIn !== undefined) body.expires_in = options.expiresIn
     const res = await call(this.fetcher, this.path('/tokens'), { method: 'POST', body, token: this.key })
     return (await res.json()) as BrowserToken
@@ -383,9 +387,12 @@ export class FoldstreamServer extends Foldstream {
         return json(400, { error: 'Send what to read as JSON: { "aggregates": […], "funnels": […] }.' })
       }
       try {
+        if (scope.breakouts?.length && !options.allowBreakouts) {
+          return json(403, { error: 'Aggregate-wide subscriptions are disabled.' })
+        }
         const allowed = await options.authorize(scope, request)
         if (allowed === false) return json(403, { error: 'You may not read this.' })
-        const query: Query = allowed === true ? scope : allowed
+        const query: MintOptions = allowed === true ? scope : allowed
         return json(200, await this.mintToken({ ...query, ...(options.expiresIn ? { expiresIn: options.expiresIn } : {}) }))
       } catch (error) {
         // What the API says about the scope (an aggregate the project does not have) is for the page to hear.

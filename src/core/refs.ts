@@ -24,7 +24,7 @@ export interface Query {
 
 /** One result: an aggregate (with its combination, if it has a breakout) or a funnel. */
 export interface Item {
-  readonly kind: 'aggregate' | 'funnel'
+  readonly kind: 'aggregate' | 'funnel' | 'breakout'
   readonly id: string
   readonly breakout: readonly string[]
   /** Names the item among a project's results; aggregate and funnel IDs are drawn separately. */
@@ -53,6 +53,11 @@ export function aggregateItem(id: string, breakout: readonly BreakoutValue[] = [
   })
   const spec = [id, ...values.map(encodeURIComponent)].join(':')
   return { kind: 'aggregate', id, breakout: values, key: `a:${spec}`, spec }
+}
+
+export function breakoutItem(id: string): Item {
+  checkId(id, 'an aggregate')
+  return { kind: 'breakout', id, breakout: [], key: `b:${id}`, spec: id }
 }
 
 export function funnelItem(id: string): Item {
@@ -104,6 +109,7 @@ export function toItems(query: Query): Item[] {
 
 /** What a browser token has to cover to read some items: the body of a mint request. */
 export interface TokenScope {
+  breakouts?: string[]
   aggregates: Array<string | { id: string; breakout: string[] }>
   funnels: string[]
 }
@@ -111,7 +117,8 @@ export interface TokenScope {
 export function toScope(items: Iterable<Item>): TokenScope {
   const scope: TokenScope = { aggregates: [], funnels: [] }
   for (const item of items) {
-    if (item.kind === 'funnel') scope.funnels.push(item.id)
+    if (item.kind === 'breakout') (scope.breakouts ??= []).push(item.id)
+    else if (item.kind === 'funnel') scope.funnels.push(item.id)
     else if (item.breakout.length > 0) scope.aggregates.push({ id: item.id, breakout: [...item.breakout] })
     else scope.aggregates.push(item.id)
   }
@@ -119,8 +126,10 @@ export function toScope(items: Iterable<Item>): TokenScope {
 }
 
 /** The items a scope lists; the inverse of `toScope`. */
-export function scopeItems(scope: { aggregates?: readonly unknown[]; funnels?: readonly unknown[] }): Item[] {
+export function scopeItems(scope: { breakouts?: readonly string[]; aggregates?: readonly unknown[]; funnels?: readonly unknown[] }): Item[] {
   const items: Item[] = []
+  if (scope.breakouts !== undefined && !Array.isArray(scope.breakouts)) throw new FoldstreamError('config', 'Expected breakout IDs.')
+  for (const id of scope.breakouts ?? []) items.push(breakoutItem(id))
   for (const entry of scope.aggregates ?? []) {
     if (typeof entry === 'string') items.push(aggregateItem(entry))
     else if (entry && typeof entry === 'object') {
@@ -136,6 +145,8 @@ export function searchOf(items: readonly Item[]): URLSearchParams {
   const query = new URLSearchParams()
   const ids = items.filter((i) => i.kind === 'aggregate').map((i) => i.spec)
   const funnels = items.filter((i) => i.kind === 'funnel').map((i) => i.id)
+  const wide = items.filter((i) => i.kind === 'breakout').map((i) => i.id)
+  if (wide.length) query.set('breakouts', wide.join(','))
   if (ids.length > 0) query.set('ids', ids.join(','))
   if (funnels.length > 0) query.set('funnels', funnels.join(','))
   return query

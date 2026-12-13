@@ -1,6 +1,6 @@
 import { FoldstreamError, isAbort } from './errors'
 import { describe } from './http'
-import { MAX_PER_REQUEST, aggregateItem, funnelItem, type BreakoutValue, type Item } from './refs'
+import { MAX_PER_REQUEST, aggregateItem, breakoutItem, funnelItem, type BreakoutValue, type Item } from './refs'
 import { readEvents } from './sse'
 
 /** An aggregate's value, or a funnel's completions per step. */
@@ -28,15 +28,21 @@ export interface LiveDeps {
   idleMs?: number
 }
 
+export interface BreakoutRow {
+  readonly breakout: readonly string[]
+  readonly value: number
+}
+
 interface Entry {
+  rows?: Map<string, BreakoutRow>
   item: Item
-  listeners: Set<object>
+  listeners: Set<Listener>
   value: Value | undefined
   error: FoldstreamError | undefined
   conn: Connection | undefined
 }
 
-type Listener = { notify: () => void }
+type Listener = { notify: (row?: BreakoutRow) => void }
 
 /**
  * Every result anything is watching, and the fewest streams that carry them. Components subscribe to single
@@ -75,7 +81,7 @@ export class LiveStore {
     return this.entries.get(key)?.error
   }
 
-  subscribe(item: Item, notify: () => void): () => void {
+  subscribe(item: Item, notify: Listener['notify']): () => void {
     if (this.closed) return () => {}
     let entry = this.entries.get(item.key)
     if (!entry) {
@@ -84,6 +90,7 @@ export class LiveStore {
     }
     const listener: Listener = { notify }
     entry.listeners.add(listener)
+    if (entry.rows) for (const row of entry.rows.values()) notify(row)
     this.schedule()
     const held = entry
     return () => {
@@ -154,7 +161,7 @@ export class LiveStore {
     this.refreshStatus()
   }
 
-  /** Takes a stream's `aggregate` or `funnel` event. */
+  /** Route exact and aggregate-wide events to their separate subscriptions. */
   apply(event: string, data: string): void {
     let payload: { id?: unknown; breakout?: unknown; value?: unknown; completions?: unknown }
     try {
@@ -163,7 +170,16 @@ export class LiveStore {
       return
     }
     if (typeof payload.id !== 'string') return
-    if (event === 'aggregate' && typeof payload.value === 'number') {
+    if (event === 'breakout' && typeof payload.value === 'number' && Array.isArray(payload.breakout)) {
+      const entry = this.entries.get(breakoutItem(payload.id).key)
+      if (!entry || !payload.breakout.every((v) => typeof v === 'string')) return
+      const rows = entry.rows ??= new Map<string, BreakoutRow>()
+      const key = JSON.stringify(payload.breakout)
+      if (rows.get(key)?.value === payload.value) return
+      const row = Object.freeze({ breakout: Object.freeze(payload.breakout as string[]), value: payload.value })
+      rows.set(key, row)
+      this.notify(entry, row)
+    } else if (event === 'aggregate' && typeof payload.value === 'number') {
       const breakout = Array.isArray(payload.breakout) ? (payload.breakout as BreakoutValue[]) : []
       this.set(aggregateItem(payload.id, breakout).key, payload.value)
     } else if (event === 'funnel' && Array.isArray(payload.completions)) {
@@ -188,8 +204,8 @@ export class LiveStore {
     this.deps.onError(error, item)
   }
 
-  private notify(entry: Entry): void {
-    for (const listener of [...entry.listeners]) (listener as Listener).notify()
+  private notify(entry: Entry, row?: BreakoutRow): void {
+    for (const listener of [...entry.listeners]) listener.notify(row)
   }
 
   forget(conn: Connection): void {
