@@ -31,6 +31,8 @@ export interface FunnelInstance {
   createdAt: Date
 }
 
+export type Billing = Schemas['Billing']
+export type PlanDecision = import('./generated/api').operations['choosePlan']['responses'][200]['content']['application/json']
 export type BreakoutPage = Schemas['BreakoutPage']
 export type AggregateMethod = Schemas['AggregateMethod']
 export type FieldType = Schemas['FieldType']
@@ -236,6 +238,21 @@ export class FoldstreamServer extends Foldstream {
     if (options.expiresIn !== undefined) body.expires_in = options.expiresIn
     const res = await call(this.fetcher, this.path('/tokens'), { method: 'POST', body, token: this.key })
     return (await res.json()) as BrowserToken
+  }
+
+  /** Requires this installation's management key. Keep it on your server. */
+  async billing(): Promise<Billing> {
+    return (await this.manage<Billing>('GET', '/billing')).data
+  }
+
+  async choosePlan(plan: string, options: { successUrl?: string; cancelUrl?: string; currency?: 'usd' | 'eur' } = {}): Promise<PlanDecision> {
+    return (await this.manage<PlanDecision>('POST', '/billing/plan', {
+      plan, success_url: options.successUrl, cancel_url: options.cancelUrl, currency: options.currency,
+    })).data
+  }
+
+  async billingPortal(returnUrl?: string): Promise<string> {
+    return (await this.manage<{ url: string }>('POST', '/billing/portal', { return_url: returnUrl })).data.url
   }
 
   private async manage<T>(method: 'GET' | 'POST' | 'DELETE', rest: string, body?: unknown): Promise<{ status: number; data: T }> {

@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/v1/projects/{slug}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read terms, usage and offers */
+        get: operations["billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start checkout, upgrade immediately or schedule a downgrade */
+        post: operations["choosePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open billing management */
+        post: operations["billingPortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{slug}/results/series": {
         parameters: {
             query?: never;
@@ -282,6 +333,61 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BillingTerms: {
+            plan: string;
+            name?: string;
+            capped: boolean;
+            purchasable: boolean;
+            downgrade?: boolean;
+            subscription_cents: number;
+            included_events: number;
+            projects: number;
+            aggregates: number;
+            funnels: number;
+            breakout_fields: number;
+            series_limits: {
+                points_per_resolution: number;
+                points_per_series: number;
+                forward_intervals: number;
+            };
+            overage: {
+                events?: number;
+                cents_per_million: number;
+            }[] | null;
+        };
+        Billing: {
+            terms: components["schemas"]["BillingTerms"];
+            offers: components["schemas"]["BillingTerms"][];
+            usage: {
+                month: string;
+                events: number;
+            };
+            pending_plan: string;
+            /** Format: date-time */
+            pending_at: string | null;
+            subscribed: boolean;
+            currency: string;
+            subscription_status: string;
+            integration: string;
+            /** @description Monthly equivalents before taxes and proration. Null during accounting rollover. */
+            estimate: {
+                overage_cents: number;
+                alerts?: ("cap_predicted" | "cap_reached" | "projected_overage" | "upgrade_saves")[];
+                forecast?: {
+                    events_per_day: number;
+                    events: number;
+                    overage_cents: number;
+                    total_cents: number;
+                    /** Format: date-time */
+                    allowance_exhaustion_at?: string;
+                };
+                recommendation?: {
+                    plan: string;
+                    total_cents: number;
+                    savings_cents?: number;
+                };
+            } | null;
+        };
         Error: {
             /** @description What went wrong, for a developer to read. */
             error: string;
@@ -568,6 +674,110 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read terms, usage and offers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Billing"];
+                };
+            };
+        };
+    };
+    choosePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plan: string;
+                    /**
+                     * @description Only used by multi-currency catalogs.
+                     * @enum {string}
+                     */
+                    currency?: "eur" | "usd";
+                    /**
+                     * Format: uri
+                     * @description Checkout return only. Re-read billing for payment confirmation.
+                     */
+                    success_url?: string;
+                    /** Format: uri */
+                    cancel_url?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Start checkout, upgrade immediately or schedule a downgrade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        checkout_url?: string;
+                        plan?: string;
+                        pending_plan?: string;
+                        /** Format: date-time */
+                        pending_at?: string;
+                    };
+                };
+            };
+        };
+    };
+    billingPortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    return_url?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Open billing management */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                    };
+                };
+            };
+        };
+    };
     getSeries: {
         parameters: {
             query: {
